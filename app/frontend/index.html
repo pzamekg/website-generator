@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Prompt App</title>
+  <style>
+    body { font-family: sans-serif; max-width: 700px; margin: 40px auto; }
+    textarea { width: 100%; min-height: 180px; }
+    button { margin-top: 12px; padding: 10px 16px; }
+    #status { margin-top: 12px; }
+    #download { display: none; margin-top: 12px; }
+    pre { background: #f4f4f4; padding: 12px; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <h1>Website Generator</h1>
+  <textarea id="prompt" placeholder="Enter prompt"></textarea>
+  <button id="submit">Generate</button>
+
+  <div id="status"></div>
+  <a id="download" href="" download>Download generated website</a>
+  <pre id="result"></pre>
+
+  <script>
+    const button = document.getElementById("submit");
+    const prompt = document.getElementById("prompt");
+    const result = document.getElementById("result");
+    const status = document.getElementById("status");
+    const download = document.getElementById("download");
+
+    button.addEventListener("click", async () => {
+      status.textContent = "Generating website...";
+      result.textContent = "";
+      download.style.display = "none";
+      download.href = "";
+
+      try {
+        const response = await fetch("/api/generate", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({ prompt: prompt.value })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.detail || "Generation failed");
+        }
+
+        status.textContent = data.message || "Website generated successfully.";
+        result.textContent = JSON.stringify(data, null, 2);
+
+        if (data.download_url) {
+          download.href = data.download_url;
+          download.style.display = "inline-block";
+        }
+      } catch (error) {
+        status.textContent = "Generation failed.";
+        result.textContent = error.message;
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,71 @@
+- hosts: controlplane  
+  tasks:
+    - name: Get kubeconfig file from control plane
+      fetch:
+        src: /home/vagrant/.kube/config
+        dest: /tmp/project/kubeconfig
+        flat: yes
+    
+    - name: Get certificate for sealing secrets
+      shell: kubeseal --fetch-cert --controller-name sealed-secrets --controller-namespace kube-system > /tmp/sealed-secrets-cert.pem
+
+    - name: Get certificate for sealing secrets from control plane
+      fetch:
+        src: /tmp/sealed-secrets-cert.pem
+        dest: /tmp/project/sealed-secrets-cert.pem
+        flat: yes
+
+- hosts: localhost
+  tasks:
+    - name: Prepare backend docker image for pushing to registry
+      community.docker.docker_image:
+        name: web-generator
+        tag: latest
+        archive_path: /tmp/project/web-generator.tar
+        source: local
+
+    - name: Prepare frontend docker image for pushing to registry
+      community.docker.docker_image:
+        name: my-frontend
+        tag: latest
+        archive_path: /tmp/project/my-frontend.tar
+        source: local
+
+    - name: Seal the kubernetes secret with kubeseal
+      shell: >
+        kubeseal --cert /tmp/project/sealed-secrets-cert.pem --format yaml < ../google-api-key.yaml > /tmp/project/sealed-secret.yaml
+      register: sealed_secret
+
+- name: Get docker image from local
+  hosts: controlplane, workers
+  tasks:
+    - name: Copy backend docker image archive to control plane
+      copy:
+        src: /tmp/project/web-generator.tar
+        dest: /tmp/web-generator.tar
+
+    - name: Copy frontend docker image archive to control plane
+      copy:
+        src: /tmp/project/my-frontend.tar
+        dest: /tmp/my-frontend.tar
+
+    - name: Load backend image from archive and push to a private registry
+      command: sudo ctr -n k8s.io images import /tmp/web-generator.tar  
+
+    - name: Load frontend image from archive and push to a private registry
+      command: sudo ctr -n k8s.io images import /tmp/my-frontend.tar 
+
+- hosts: localhost
+  tasks:
+    - name: Deploy application
+      include_role:
+        name: deploy_terraform
+      vars:
+        terraform_dir: /Users/pzamekg/VisualStudioCode/terraform
+        terraform_auto_approve: true
+        terraform_plan_file: /tmp/project/terraform_plan.tfplan
+
+    - name: Cleanup files
+      file:
+        state: absent
+        path: /tmp/project

@@ -1,0 +1,4 @@
+google-api-key.yaml
+virtualenv/
+vagrant/.vagrant/
+pub_key/

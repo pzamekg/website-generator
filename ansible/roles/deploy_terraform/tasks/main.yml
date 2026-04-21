@@ -1,0 +1,27 @@
+- name: Initialize Terraform
+  command: "terraform init"
+  args:
+    chdir: "{{ terraform_dir }}"
+  changed_when: false
+
+- name: Run Terraform plan
+  command: "terraform plan -out={{ terraform_plan_file }}"
+  args:
+    chdir: "{{ terraform_dir }}"
+  environment:
+    TF_CLI_ARGS: "-no-color"
+  register: tf_plan
+  changed_when: false
+
+- name: Show Terraform plan output
+  debug:
+    var: tf_plan.stdout_lines
+
+- name: Apply Terraform plan
+  command: >
+    terraform apply
+    {% if terraform_auto_approve %}-auto-approve{% endif %}
+    {{ terraform_plan_file }}
+  args:
+    chdir: "{{ terraform_dir }}"
+  when: tf_plan.rc == 0
