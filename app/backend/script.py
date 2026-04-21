@@ -4,10 +4,8 @@ import json
 from pathlib import Path
 import google.generativeai as genai
 
-# Configure API
 genai.configure(api_key=os.environ["GOOGLE_API_KEY"])
 
-# Use a working model (adjust if needed)
 model = genai.GenerativeModel("gemini-2.5-flash-lite") # change to "gemini-2.5-flash" for better quality but slower response
 
 OUTPUT_DIR = Path("outputs")
@@ -49,7 +47,6 @@ def generate_website(prompt: str) -> dict:
 
     text = response.text.strip()
 
-    # 🔥 Clean common Gemini formatting issues
     if text.startswith("```"):
         text = text.strip("```")
         text = text.replace("json", "", 1).strip()
