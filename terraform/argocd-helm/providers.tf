@@ -1,4 +1,3 @@
-
 provider "kubernetes" {
   config_path = "/tmp/project/kubeconfig"
 }

@@ -5,16 +5,7 @@
         src: /home/vagrant/.kube/config
         dest: /tmp/project/kubeconfig
         flat: yes
-    
-    - name: Get certificate for sealing secrets
-      shell: kubeseal --fetch-cert --controller-name sealed-secrets --controller-namespace kube-system > /tmp/sealed-secrets-cert.pem
-
-    - name: Get certificate for sealing secrets from control plane
-      fetch:
-        src: /tmp/sealed-secrets-cert.pem
-        dest: /tmp/project/sealed-secrets-cert.pem
-        flat: yes
-
+  
 - hosts: localhost
   tasks:
     - name: Set CoreDNS ConfigMap
@@ -67,11 +58,6 @@
         archive_path: /tmp/project/my-frontend.tar
         source: local
 
-    - name: Seal the kubernetes secret with kubeseal
-      shell: >
-        kubeseal --cert /tmp/project/sealed-secrets-cert.pem --format yaml < ../google-api-key.yaml > /tmp/project/sealed-secret.yaml
-      register: sealed_secret
-
 - name: Get docker image from local
   hosts: controlplane, workers
   tasks:
@@ -93,13 +79,21 @@
 
 - hosts: localhost
   tasks:
-    - name: Deploy application
+    - name: Deploy argocd helm chart
       include_role:
         name: deploy_terraform
       vars:
-        terraform_dir: /Users/pzamekg/VisualStudioCode/terraform
+        terraform_dir: /Users/pzamekg/VisualStudioCode/terraform/argocd-helm
         terraform_auto_approve: true
-        terraform_plan_file: /tmp/project/terraform_plan.tfplan
+        terraform_plan_file: /tmp/project/terraform_plan-argocd-helm.tfplan
+
+    - name: Deploy argocd root application
+      include_role:
+        name: deploy_terraform
+      vars:
+        terraform_dir: /Users/pzamekg/VisualStudioCode/terraform/argocd-root-app
+        terraform_auto_approve: true
+        terraform_plan_file: /tmp/project/terraform_plan-argocd-root-app.tfplan
 
     - name: Cleanup files
       file:

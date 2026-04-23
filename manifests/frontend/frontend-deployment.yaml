@@ -1,0 +1,23 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: dev
+  labels:
+    app: web-generator-frontend
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: web-generator-frontend
+  template:
+    metadata:
+      labels:
+        app: web-generator-frontend
+    spec:
+      containers:
+        - name: web-generator-frontend
+          image: my-frontend:latest
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 80
