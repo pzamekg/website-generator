@@ -5,103 +5,97 @@
         src: /home/vagrant/.kube/config
         dest: /tmp/project/kubeconfig
         flat: yes
-    
-    - name: Get certificate for sealing secrets
-      shell: kubeseal --fetch-cert --controller-name sealed-secrets --controller-namespace kube-system > /tmp/sealed-secrets-cert.pem
+  
+# - hosts: localhost
+#   tasks:
+#     - name: Set CoreDNS ConfigMap
+#       kubernetes.core.k8s:
+#         state: present
+#         kubeconfig: /tmp/project/kubeconfig
+#         definition:
+#           apiVersion: v1
+#           kind: ConfigMap
+#           metadata:
+#             name: coredns
+#             namespace: kube-system
+#           data:
+#             Corefile: |
+#               .:53 {
+#                   errors
+#                   health {
+#                       lameduck 5s
+#                   }
+#                   ready
+#                   kubernetes cluster.local in-addr.arpa ip6.arpa {
+#                       pods insecure
+#                       fallthrough in-addr.arpa ip6.arpa
+#                       ttl 30
+#                   }
+#                   prometheus :9153
+#                   forward . 1.1.1.1 8.8.8.8
+#                   cache 30
+#                   loop
+#                   reload
+#                   loadbalance
+#               }
 
-    - name: Get certificate for sealing secrets from control plane
-      fetch:
-        src: /tmp/sealed-secrets-cert.pem
-        dest: /tmp/project/sealed-secrets-cert.pem
-        flat: yes
+#     - name: Restart CoreDNS
+#       command: kubectl rollout restart deployment coredns -n kube-system
+#       environment:
+#         KUBECONFIG: /tmp/project/kubeconfig
 
-- hosts: localhost
-  tasks:
-    - name: Set CoreDNS ConfigMap
-      kubernetes.core.k8s:
-        state: present
-        kubeconfig: /tmp/project/kubeconfig
-        definition:
-          apiVersion: v1
-          kind: ConfigMap
-          metadata:
-            name: coredns
-            namespace: kube-system
-          data:
-            Corefile: |
-              .:53 {
-                  errors
-                  health {
-                      lameduck 5s
-                  }
-                  ready
-                  kubernetes cluster.local in-addr.arpa ip6.arpa {
-                      pods insecure
-                      fallthrough in-addr.arpa ip6.arpa
-                      ttl 30
-                  }
-                  prometheus :9153
-                  forward . 1.1.1.1 8.8.8.8
-                  cache 30
-                  loop
-                  reload
-                  loadbalance
-              }
+#     - name: Prepare backend docker image for pushing to registry
+#       community.docker.docker_image:
+#         name: web-generator
+#         tag: latest
+#         archive_path: /tmp/project/web-generator.tar
+#         source: local
 
-    - name: Restart CoreDNS
-      command: kubectl rollout restart deployment coredns -n kube-system
-      environment:
-        KUBECONFIG: /tmp/project/kubeconfig
+#     - name: Prepare frontend docker image for pushing to registry
+#       community.docker.docker_image:
+#         name: my-frontend
+#         tag: latest
+#         archive_path: /tmp/project/my-frontend.tar
+#         source: local
 
-    - name: Prepare backend docker image for pushing to registry
-      community.docker.docker_image:
-        name: web-generator
-        tag: latest
-        archive_path: /tmp/project/web-generator.tar
-        source: local
+# - name: Get docker image from local
+#   hosts: controlplane, workers
+#   tasks:
+#     - name: Copy backend docker image archive to control plane
+#       copy:
+#         src: /tmp/project/web-generator.tar
+#         dest: /tmp/web-generator.tar
 
-    - name: Prepare frontend docker image for pushing to registry
-      community.docker.docker_image:
-        name: my-frontend
-        tag: latest
-        archive_path: /tmp/project/my-frontend.tar
-        source: local
+#     - name: Copy frontend docker image archive to control plane
+#       copy:
+#         src: /tmp/project/my-frontend.tar
+#         dest: /tmp/my-frontend.tar
 
-    - name: Seal the kubernetes secret with kubeseal
-      shell: >
-        kubeseal --cert /tmp/project/sealed-secrets-cert.pem --format yaml < ../google-api-key.yaml > /tmp/project/sealed-secret.yaml
-      register: sealed_secret
+#     - name: Load backend image from archive and push to a private registry
+#       command: sudo ctr -n k8s.io images import /tmp/web-generator.tar  
 
-- name: Get docker image from local
-  hosts: controlplane, workers
-  tasks:
-    - name: Copy backend docker image archive to control plane
-      copy:
-        src: /tmp/project/web-generator.tar
-        dest: /tmp/web-generator.tar
+#     - name: Load frontend image from archive and push to a private registry
+#       command: sudo ctr -n k8s.io images import /tmp/my-frontend.tar 
 
-    - name: Copy frontend docker image archive to control plane
-      copy:
-        src: /tmp/project/my-frontend.tar
-        dest: /tmp/my-frontend.tar
+# - hosts: localhost
+#   tasks:
+#     - name: Deploy argocd helm chart
+#       include_role:
+#         name: deploy_terraform
+#       vars:
+#         terraform_dir: /Users/pzamekg/VisualStudioCode/terraform/argocd-helm
+#         terraform_auto_approve: true
+#         terraform_plan_file: /tmp/project/terraform_plan-argocd-helm.tfplan
 
-    - name: Load backend image from archive and push to a private registry
-      command: sudo ctr -n k8s.io images import /tmp/web-generator.tar  
+#     - name: Deploy argocd root application
+#       include_role:
+#         name: deploy_terraform
+#       vars:
+#         terraform_dir: /Users/pzamekg/VisualStudioCode/terraform/argocd-root-app
+#         terraform_auto_approve: true
+#         terraform_plan_file: /tmp/project/terraform_plan-argocd-root-app.tfplan
 
-    - name: Load frontend image from archive and push to a private registry
-      command: sudo ctr -n k8s.io images import /tmp/my-frontend.tar 
-
-- hosts: localhost
-  tasks:
-    - name: Deploy application
-      include_role:
-        name: deploy_terraform
-      vars:
-        terraform_dir: /Users/pzamekg/VisualStudioCode/terraform
-        terraform_auto_approve: true
-        terraform_plan_file: /tmp/project/terraform_plan.tfplan
-
-    - name: Cleanup files
-      file:
-        state: absent
-        path: /tmp/project
+#     - name: Cleanup files
+#       file:
+#         state: absent
+#         path: /tmp/project

@@ -1,0 +1,36 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app-core
+  namespace: dev
+  labels:
+    app: web-generator-backend
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: web-generator-backend
+  template:
+    metadata:
+      labels:
+        app: web-generator-backend
+    spec:
+      volumes:
+        - name: website-outputs
+          persistentVolumeClaim:
+            claimName: website-claim
+      containers:
+        - name: web-generator-backend
+          image: web-generator:latest
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 80
+          volumeMounts:
+            - name: website-outputs
+              mountPath: /app/outputs
+          env:
+            - name: GOOGLE_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: gcp-api-key
+                  key: password
