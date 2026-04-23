@@ -8,7 +8,7 @@ spec:
   source:
     repoURL: https://github.com/pzamekg/website-generator.git
     targetRevision: feature/argocd
-    path: apps/ingress
+    path: manifests/ingress
   destination:
     server: https://kubernetes.default.svc
     namespace: dev
